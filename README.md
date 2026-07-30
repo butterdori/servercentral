@@ -11,6 +11,10 @@
 
 Self-hosted server status dashboard with shortcuts, system info, storage info, system load info, and a scratchpad synced across all open pages. Runs on the NAS OS VM (needs Docker socket + host /proc access).
 
+<p align="center">
+  <img src="imgs/servercentral.png" alt="screenshot" width="500"/>
+</p>
+
 ## Layout
 - `backend/` — FastAPI app
 - `frontend/` — static dashboard, shortcuts, settings pages
