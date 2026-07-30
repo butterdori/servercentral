@@ -103,6 +103,26 @@ button:disabled:hover { border-color: var(--border); }
 .switch:hover { border-color: var(--accent); }
 .switch-text { line-height: 1; }
 
+.board-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+.board-tab {
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 6px 4px 10px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border);
+  font-size: 12px; color: var(--text-dim); cursor: pointer;
+}
+.board-tab.active { background: var(--accent); border-color: var(--accent); color: var(--card); }
+.board-tab-label { cursor: pointer; }
+.board-tab-x {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; border-radius: 50%; font-size: 13px; line-height: 1;
+  cursor: pointer;
+}
+.board-tab-x:hover { background: rgba(0,0,0,0.15); }
+.board-tab-add {
+  width: 24px; height: 24px; border-radius: 50%; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 15px; line-height: 1;
+}
 .board-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .board-status { font-size: 12px; color: var(--text-dim); }
 .board-status.ok { color: var(--green); }

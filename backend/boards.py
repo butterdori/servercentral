@@ -28,6 +28,21 @@ def client_count(name: str) -> int:
     return len(_conns[name])
 
 
+def delete_text(name: str) -> None:
+    _texts.pop(name, None)
+
+
+def rename(old: str, new: str) -> bool:
+    if old == new:
+        return True
+    if new in _texts and _texts[new]:
+        return False
+    _texts[new] = _texts.pop(old, "")
+    if old in _conns:
+        _conns[new] = _conns.pop(old)
+    return True
+
+
 async def register(name: str, ws) -> None:
     async with _lock:
         _conns[name].add(ws)

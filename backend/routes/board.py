@@ -40,6 +40,22 @@ async def write_board(name: str, request: Request):
     return text
 
 
+@router.delete("/api/board/{name}")
+def delete_board(name: str):
+    boards.delete_text(_valid(name))
+    return {"deleted": name}
+
+
+@router.post("/api/board/{name}/rename")
+async def rename_board(name: str, request: Request):
+    _valid(name)
+    data = await request.json()
+    new_name = _valid(str(data.get("new_name", "")))
+    if not boards.rename(name, new_name):
+        raise HTTPException(status_code=409, detail="a board with that name already has content")
+    return {"name": new_name, "text": boards.get_text(new_name)}
+
+
 @router.get("/api/boards")
 def list_boards():
     return [

@@ -35,10 +35,26 @@ def _ensure(path: Path, example: Path, default):
         path.write_text(json.dumps(default, indent=2))
 
 
+def _merge_defaults(data: dict, defaults: dict) -> tuple:
+    changed = False
+    for key, default_val in defaults.items():
+        if key not in data:
+            data[key] = default_val
+            changed = True
+        elif isinstance(default_val, dict) and isinstance(data.get(key), dict):
+            nested_changed = _merge_defaults(data[key], default_val)[1]
+            changed = changed or nested_changed
+    return data, changed
+
+
 def load_settings() -> dict:
     with _lock:
         _ensure(SETTINGS_FILE, SETTINGS_EXAMPLE, DEFAULT_SETTINGS)
-        return json.loads(SETTINGS_FILE.read_text())
+        data = json.loads(SETTINGS_FILE.read_text())
+        data, changed = _merge_defaults(data, DEFAULT_SETTINGS)
+        if changed:
+            SETTINGS_FILE.write_text(json.dumps(data, indent=2))
+        return data
 
 
 def save_settings(data: dict) -> None:

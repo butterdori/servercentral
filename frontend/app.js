@@ -97,22 +97,137 @@ function systemCard(sys) {
   </div>`;
 }
 
+const BOARD_TABS_KEY = "servercentral-board-tabs";
+let boardTabs = [];
+let boardActive = null;
 let boardWs = null;
-let boardName = "main";
 let boardApplying = false;
 let boardSendTimer = null;
 let boardRetry = 0;
 
+function loadBoardTabs() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(BOARD_TABS_KEY) || "null");
+    if (saved && Array.isArray(saved.tabs) && saved.tabs.length) {
+      boardTabs = saved.tabs;
+      boardActive = saved.active && boardTabs.includes(saved.active) ? saved.active : boardTabs[0];
+      return;
+    }
+  } catch (e) {}
+  boardTabs = ["scratch"];
+  boardActive = "scratch";
+}
+
+function saveBoardTabs() {
+  localStorage.setItem(BOARD_TABS_KEY, JSON.stringify({tabs: boardTabs, active: boardActive}));
+}
+
+function nextScratchName() {
+  let n = 1;
+  while (boardTabs.includes(n === 1 ? "scratch" : `scratch${n}`)) n++;
+  return n === 1 ? "scratch" : `scratch${n}`;
+}
+
 function boardCard() {
   return `<div class="card">
     <h2>board</h2>
+    <div class="board-tabs" id="board-tabs"></div>
     <div class="board-head">
-      <span class="label" id="board-name-label">${boardName}</span>
       <span class="board-status" id="board-status">connecting…</span>
     </div>
     <textarea id="board-text" class="board-text" spellcheck="false"
       placeholder="shared scratchpad — synced live across every open tab"></textarea>
   </div>`;
+}
+
+function renderBoardTabs() {
+  const wrap = document.getElementById("board-tabs");
+  if (!wrap) return;
+  wrap.innerHTML = boardTabs.map(name => `
+    <span class="board-tab ${name === boardActive ? "active" : ""}" data-name="${name}">
+      <span class="board-tab-label" data-action="switch">${name}</span>
+      <span class="board-tab-x" data-action="close" title="close">×</span>
+    </span>`).join("") + `<button class="board-tab-add" id="board-tab-add" title="new tab">+</button>`;
+
+  wrap.querySelectorAll(".board-tab").forEach(el => {
+    const name = el.getAttribute("data-name");
+    el.querySelector('[data-action="switch"]').addEventListener("click", () => switchBoardTab(name));
+    el.querySelector('[data-action="switch"]').addEventListener("dblclick", () => renameBoardTab(name));
+    el.querySelector('[data-action="close"]').addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeBoardTab(name);
+    });
+  });
+  const addBtn = document.getElementById("board-tab-add");
+  if (addBtn) addBtn.addEventListener("click", addBoardTab);
+}
+
+function addBoardTab() {
+  const name = nextScratchName();
+  boardTabs.push(name);
+  boardActive = name;
+  saveBoardTabs();
+  renderBoardTabs();
+  connectBoard();
+}
+
+async function closeBoardTab(name) {
+  const idx = boardTabs.indexOf(name);
+  if (idx === -1) return;
+  const wasActive = boardActive === name;
+  boardTabs.splice(idx, 1);
+
+  if (boardTabs.length === 0) {
+    boardTabs = [nextScratchName()];
+  }
+  if (wasActive) {
+    boardActive = boardTabs[Math.max(0, idx - 1)] || boardTabs[0];
+  }
+  saveBoardTabs();
+  renderBoardTabs();
+  if (wasActive) connectBoard();
+
+  try {
+    await fetch(`/api/board/${encodeURIComponent(name)}`, {method: "DELETE"});
+  } catch (e) {}
+}
+
+async function renameBoardTab(oldName) {
+  const input = prompt("rename tab", oldName);
+  if (!input) return;
+  const newName = input.trim();
+  if (!newName || newName === oldName) return;
+  if (!/^[A-Za-z0-9._-]{1,64}$/.test(newName)) {
+    alert("names may only contain letters, digits, . _ -");
+    return;
+  }
+  if (boardTabs.includes(newName)) {
+    alert("a tab with that name is already open");
+    return;
+  }
+  const res = await fetch(`/api/board/${encodeURIComponent(oldName)}/rename`, {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({new_name: newName})
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({detail: "rename failed"}));
+    alert(err.detail || "rename failed");
+    return;
+  }
+  const idx = boardTabs.indexOf(oldName);
+  boardTabs[idx] = newName;
+  if (boardActive === oldName) boardActive = newName;
+  saveBoardTabs();
+  renderBoardTabs();
+  if (boardActive === newName) connectBoard();
+}
+
+function switchBoardTab(name) {
+  if (name === boardActive) return;
+  boardActive = name;
+  saveBoardTabs();
+  renderBoardTabs();
+  connectBoard();
 }
 
 function setBoardStatus(text, cls) {
@@ -127,19 +242,23 @@ function connectBoard() {
   const ta = document.getElementById("board-text");
   if (!ta) return;
 
-  if (boardWs) { try { boardWs.close(); } catch (e) {} }
+  if (boardWs) { try { boardWs.onclose = null; boardWs.close(); } catch (e) {} }
+  ta.value = "";
+  ta.readOnly = true;
+  setBoardStatus("connecting…");
 
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-  const ws = new WebSocket(`${proto}//${window.location.host}/ws/board/${boardName}`);
+  const name = boardActive;
+  const ws = new WebSocket(`${proto}//${window.location.host}/ws/board/${encodeURIComponent(name)}`);
   boardWs = ws;
 
   ws.onopen = () => { boardRetry = 0; setBoardStatus("connected", "ok"); ta.readOnly = false; };
 
   ws.onmessage = (ev) => {
+    if (boardActive !== name) return;
     let msg;
     try { msg = JSON.parse(ev.data); } catch (e) { return; }
     if (msg.type !== "text" || msg.text === ta.value) return;
-    // preserve caret position across remote updates
     const start = ta.selectionStart, end = ta.selectionEnd;
     boardApplying = true;
     ta.value = msg.text;
@@ -148,10 +267,11 @@ function connectBoard() {
   };
 
   ws.onclose = () => {
+    if (boardActive !== name) return;
     ta.readOnly = true;
     setBoardStatus("disconnected — retrying", "err");
     boardRetry = Math.min(boardRetry + 1, 6);
-    setTimeout(() => { if (document.getElementById("board-text")) connectBoard(); }, boardRetry * 1000);
+    setTimeout(() => { if (boardActive === name && document.getElementById("board-text")) connectBoard(); }, boardRetry * 1000);
   };
 
   ws.onerror = () => setBoardStatus("connection error", "err");
@@ -240,7 +360,7 @@ async function renderDashboard() {
   let html = "";
   if (status.sections.system) html += systemCard(status.system);
   html += shortcutsCard(shortcuts);
-  if (status.sections.board) html += boardCard();
+  if (status.sections.board) { loadBoardTabs(); html += boardCard(); }
   const labels = status.labels || {};
   if (status.sections.proxmox) html += hostCard(labels.proxmox || "proxmox", status.proxmox, "proxmox");
   if (status.sections.nas) html += hostCard(labels.nas || "NAS OS", status.nas, "nas");
@@ -249,7 +369,7 @@ async function renderDashboard() {
   if (status.sections.network) html += networkCard(status.network);
   grid.innerHTML = html;
   wireContainerToggle();
-  if (status.sections.board) connectBoard();
+  if (status.sections.board) { renderBoardTabs(); connectBoard(); }
 
   startLivePolling();
 }
