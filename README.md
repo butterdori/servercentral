@@ -9,7 +9,7 @@
 
 <br>
 
-Self-hosted server status dashboard with shortcuts, system info, storage info, system load info, and a scratch board synced across all open pages. Runs on the NAS OS VM (needs Docker socket + host /proc access).
+Self-hosted server status dashboard with shortcuts, system info, storage info, system load info, and a scratchpad synced across all open pages. Runs on the NAS OS VM (needs Docker socket + host /proc access).
 
 ## Layout
 - `backend/` — FastAPI app
