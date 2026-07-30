@@ -9,7 +9,7 @@
 
 <br>
 
-Self-hosted status dashboard + editable shortcuts page. Runs on the NAS OS VM (needs Docker socket + host /proc access).
+Self-hosted server status dashboard with shortcuts, system info, storage info, system load info, and a scratch board synced across all open pages. Runs on the NAS OS VM (needs Docker socket + host /proc access).
 
 ## Layout
 - `backend/` — FastAPI app
@@ -18,28 +18,31 @@ Self-hosted status dashboard + editable shortcuts page. Runs on the NAS OS VM (n
 
 ## Build
 
-```
+```bash
+git clone https://github.com/YOURUSER/servercentral.git
 cd servercentral
+cp docker-compose.example.yml docker-compose.yml
 docker compose build
 ```
 
-This builds the image locally.
+This builds the image locally. 
 
 ## Configure before first run
 
-Edit `docker-compose.yml` volume mounts to match your actual disks. Run `lsblk` on the host,
-find the `MOUNTPOINTS` column for the disk(s) you want monitored, and add one line per disk:
+Edit docker-compose.yml as needed to match your actual disks. simply add the main path you want monitored (e.g. a mergerfs pool or any mount you care about the free space on):
+```yaml
+- /srv/mergerfs/pool:/mnt/hostfs/pool:ro
+```  
 
+For physical disks, run `lsblk` on the host, find the `MOUNTPOINTS` column for the disk(s) you want monitored, and add one line per disk:
 ```
 - <host mountpoint from lsblk>:/mnt/hostfs/<any name>:ro
 ```
-
 e.g. `lsblk` shows `sdc` mounted at `/srv/dev-disk-by-uuid-e238.../`, so:
 ```yaml
 - /srv/dev-disk-by-uuid-e238....:/mnt/hostfs/sdc:ro
 ```
-Then in Settings, add a storage device with path `/mnt/hostfs/sdc` — the name after `hostfs/`
-just needs to match between the two.
+Then in Settings, add a storage device with path `/mnt/hostfs/sdc`. The name after `hostfs/` just needs to match between the two.
 
 ## Run
 
