@@ -97,6 +97,77 @@ function systemCard(sys) {
   </div>`;
 }
 
+let boardWs = null;
+let boardName = "main";
+let boardApplying = false;
+let boardSendTimer = null;
+let boardRetry = 0;
+
+function boardCard() {
+  return `<div class="card">
+    <h2>board</h2>
+    <div class="board-head">
+      <span class="label" id="board-name-label">${boardName}</span>
+      <span class="board-status" id="board-status">connecting…</span>
+    </div>
+    <textarea id="board-text" class="board-text" spellcheck="false"
+      placeholder="shared scratchpad — synced live across every open tab"></textarea>
+  </div>`;
+}
+
+function setBoardStatus(text, cls) {
+  const el = document.getElementById("board-status");
+  if (el) {
+    el.textContent = text;
+    el.className = "board-status " + (cls || "");
+  }
+}
+
+function connectBoard() {
+  const ta = document.getElementById("board-text");
+  if (!ta) return;
+
+  if (boardWs) { try { boardWs.close(); } catch (e) {} }
+
+  const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+  const ws = new WebSocket(`${proto}//${window.location.host}/ws/board/${boardName}`);
+  boardWs = ws;
+
+  ws.onopen = () => { boardRetry = 0; setBoardStatus("connected", "ok"); ta.readOnly = false; };
+
+  ws.onmessage = (ev) => {
+    let msg;
+    try { msg = JSON.parse(ev.data); } catch (e) { return; }
+    if (msg.type !== "text" || msg.text === ta.value) return;
+    // preserve caret position across remote updates
+    const start = ta.selectionStart, end = ta.selectionEnd;
+    boardApplying = true;
+    ta.value = msg.text;
+    boardApplying = false;
+    try { ta.setSelectionRange(Math.min(start, msg.text.length), Math.min(end, msg.text.length)); } catch (e) {}
+  };
+
+  ws.onclose = () => {
+    ta.readOnly = true;
+    setBoardStatus("disconnected — retrying", "err");
+    boardRetry = Math.min(boardRetry + 1, 6);
+    setTimeout(() => { if (document.getElementById("board-text")) connectBoard(); }, boardRetry * 1000);
+  };
+
+  ws.onerror = () => setBoardStatus("connection error", "err");
+
+  ta.oninput = () => {
+    if (boardApplying) return;
+    clearTimeout(boardSendTimer);
+    boardSendTimer = setTimeout(() => {
+      if (boardWs && boardWs.readyState === WebSocket.OPEN) {
+        boardWs.send(JSON.stringify({type: "text", text: ta.value}));
+        setBoardStatus("synced", "ok");
+      }
+    }, 250);
+  };
+}
+
 function shortcutsCard(items) {
   if (!items || !items.length) {
     return `<div class="card"><h2>shortcuts</h2><div class="row"><span class="label">none yet — add them on the <a href="/shortcuts.html">shortcuts page</a></span></div></div>`;
@@ -169,6 +240,7 @@ async function renderDashboard() {
   let html = "";
   if (status.sections.system) html += systemCard(status.system);
   html += shortcutsCard(shortcuts);
+  if (status.sections.board) html += boardCard();
   const labels = status.labels || {};
   if (status.sections.proxmox) html += hostCard(labels.proxmox || "proxmox", status.proxmox, "proxmox");
   if (status.sections.omv) html += hostCard(labels.omv || "omv", status.omv, "omv");
@@ -177,6 +249,7 @@ async function renderDashboard() {
   if (status.sections.network) html += networkCard(status.network);
   grid.innerHTML = html;
   wireContainerToggle();
+  if (status.sections.board) connectBoard();
 
   startLivePolling();
 }
@@ -331,6 +404,7 @@ function removeStorageRow(kind, i) {
 
 const SECTION_INFO = {
   system: "host os, kernel, cpu, memory",
+  board: "shared live-synced scratchpad",
   proxmox: "proxmox host metrics",
   omv: "omv vm metrics",
   storage: "pool and physical disks",

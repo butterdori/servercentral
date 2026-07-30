@@ -6,6 +6,7 @@
   },
   "sections": {
     "system": true,
+    "board": true,
     "proxmox": true,
     "omv": true,
     "storage": true,

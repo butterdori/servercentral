@@ -7,13 +7,14 @@ data/icons/*
 
 .env
 
+docker-compose.override.yml
+
 __pycache__/
 *.pyc
-*.pyo
-.venv/
-venv/
-
-.DS_Store
-Thumbs.db
 
 *.log
+*.zip
+
+*.swp
+*.swo
+*~
