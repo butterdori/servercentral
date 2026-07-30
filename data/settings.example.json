@@ -2,16 +2,16 @@
   "theme": "nord-light",
   "labels": {
     "proxmox": "",
-    "omv": ""
+    "nas": ""
   },
   "sections": {
     "system": true,
     "board": true,
     "proxmox": true,
-    "omv": true,
     "storage": true,
     "containers": true,
-    "network": true
+    "network": true,
+    "nas": true
   },
   "storage": {
     "paths": [

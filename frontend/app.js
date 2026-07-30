@@ -243,7 +243,7 @@ async function renderDashboard() {
   if (status.sections.board) html += boardCard();
   const labels = status.labels || {};
   if (status.sections.proxmox) html += hostCard(labels.proxmox || "proxmox", status.proxmox, "proxmox");
-  if (status.sections.omv) html += hostCard(labels.omv || "omv", status.omv, "omv");
+  if (status.sections.nas) html += hostCard(labels.nas || "NAS OS", status.nas, "nas");
   if (status.sections.storage) html += storageCard(storage);
   if (status.sections.containers) html += containersCard(status.containers);
   if (status.sections.network) html += networkCard(status.network);
@@ -280,7 +280,7 @@ function startLivePolling() {
         document.querySelectorAll(".card[data-key]").forEach(card => {
           const key = card.getAttribute("data-key");
           if (key === "proxmox" && live.proxmox) updateHostCard(card, live.proxmox);
-          if (key === "omv" && live.omv) updateHostCard(card, live.omv);
+          if (key === "nas" && live.nas) updateHostCard(card, live.nas);
         });
       });
     }
@@ -370,7 +370,7 @@ async function renderSettings() {
 
   const lbl = currentSettings.labels || {};
   document.getElementById("label-proxmox").value = lbl.proxmox || "";
-  document.getElementById("label-omv").value = lbl.omv || "";
+  document.getElementById("label-nas").value = lbl.nas || "";
 
   document.getElementById("px-host").value = currentSettings.proxmox.host || "";
   document.getElementById("px-node").value = currentSettings.proxmox.node || "";
@@ -406,7 +406,7 @@ const SECTION_INFO = {
   system: "host os, kernel, cpu, memory",
   board: "shared live-synced scratchpad",
   proxmox: "proxmox host metrics",
-  omv: "omv vm metrics",
+  nas: "nas os metrics",
   storage: "pool and physical disks",
   containers: "docker container list",
   network: "public ip",
@@ -466,7 +466,7 @@ async function saveSettings() {
   currentSettings.poll_intervals_sec.live = parseInt(document.getElementById("int-live").value);
   currentSettings.labels = currentSettings.labels || {};
   currentSettings.labels.proxmox = document.getElementById("label-proxmox").value;
-  currentSettings.labels.omv = document.getElementById("label-omv").value;
+  currentSettings.labels.nas = document.getElementById("label-nas").value;
   currentSettings.proxmox.host = document.getElementById("px-host").value;
   currentSettings.proxmox.node = document.getElementById("px-node").value;
   currentSettings.proxmox.token_id = document.getElementById("px-token-id").value;

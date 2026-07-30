@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 import config
 import state
-from pollers import proxmox, omv_local, storage, system
+from pollers import proxmox, nas_local, storage, system
 
 router = APIRouter()
 
@@ -10,8 +10,8 @@ def proxmox_configured(cfg: dict) -> bool:
 
 def resolve_labels(settings: dict, px_cfg: dict) -> dict:
     labels = dict(settings.get("labels", {}) or {})
-    if not labels.get("omv"):
-        labels["omv"] = system.host_hostname() or "omv"
+    if not labels.get("nas"):
+        labels["nas"] = system.host_hostname() or "NAS OS"
     if not labels.get("proxmox"):
         labels["proxmox"] = px_cfg.get("node") or px_cfg.get("host") or "proxmox"
     return labels
@@ -32,8 +32,8 @@ def status():
         result["system"] = system.read()
     if sections.get("proxmox"):
         result["proxmox"] = proxmox.read(px_cfg)
-    if sections.get("omv", True):
-        result["omv"] = omv_local.read()
+    if sections.get("nas", True):
+        result["nas"] = nas_local.read()
     if sections.get("containers", True):
         result["containers"] = state.get("containers")
     if sections.get("network", True):

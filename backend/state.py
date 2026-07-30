@@ -3,7 +3,7 @@ from threading import Lock
 _lock = Lock()
 _store = {
     "proxmox": None,
-    "omv": None,
+    "nas": None,
     "containers": None,
     "network": None,
 }

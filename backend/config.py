@@ -12,10 +12,10 @@ _lock = Lock()
 
 DEFAULT_SETTINGS = {
     "theme": "nord-light",
-    "labels": {"proxmox": "", "omv": ""},
+    "labels": {"proxmox": "", "nas": ""},
     "sections": {
         "system": True, "board": True, "proxmox": True,
-        "omv": True, "storage": True, "containers": True, "network": True,
+        "nas": True, "storage": True, "containers": True, "network": True,
     },
     "storage": {"paths": [], "devices": []},
     "containers": {"hidden": []},

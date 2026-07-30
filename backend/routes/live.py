@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 import config
-from pollers import proxmox, omv_local
+from pollers import proxmox, nas_local
 from routes.status import proxmox_configured
 
 router = APIRouter()
@@ -13,6 +13,6 @@ def live():
     result = {}
     if sections.get("proxmox", True) and proxmox_configured(px_cfg):
         result["proxmox"] = proxmox.read(px_cfg)
-    if sections.get("omv", True):
-        result["omv"] = omv_local.read()
+    if sections.get("nas", True):
+        result["nas"] = nas_local.read()
     return result
