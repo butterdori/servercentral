@@ -19,7 +19,7 @@ Self-hosted server status dashboard with shortcuts, system info, storage info, s
 ## Build
 
 ```bash
-git clone https://github.com/YOURUSER/servercentral.git
+git clone https://github.com/butterdori/servercentral.git
 cd servercentral
 cp docker-compose.example.yml docker-compose.yml
 docker compose build
