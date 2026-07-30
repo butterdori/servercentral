@@ -38,8 +38,8 @@ just needs to match between the two.
 docker compose up -d
 ```
 
-Dashboard: `http://<omv-ip>:9999`
-Shortcuts: `http://<omv-ip>:9999/shortcuts.html`
+Dashboard: `http://<omv-ip>:9999`  
+Shortcuts: `http://<omv-ip>:9999/shortcuts.html`  
 Settings: `http://<omv-ip>:9999/settings.html`
 
 ## Editing shortcuts via shell
