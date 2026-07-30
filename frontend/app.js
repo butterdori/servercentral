@@ -136,7 +136,7 @@ function boardCard() {
       <span class="board-status" id="board-status">connecting…</span>
     </div>
     <textarea id="board-text" class="board-text" spellcheck="false"
-      placeholder="shared scratchpad — synced live across every open tab"></textarea>
+      placeholder="shared scratchpad, synced live across every open tab"></textarea>
   </div>`;
 }
 
