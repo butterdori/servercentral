@@ -1,0 +1,92 @@
+<!doctype html>
+<html data-theme="nord-light">
+<head>
+<meta charset="utf-8">
+<title>servercentral · settings</title>
+<link rel="stylesheet" href="/themes.css">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.ico">
+<link rel="icon" type="image/png" href="/favicon.png">
+</head>
+<body>
+<header>
+  <a class="brand" href="/index.html"><img src="/logo.png" alt=""><h1>servercentral</h1></a>
+  <nav>
+    <a href="/index.html">status</a>
+    <a href="/shortcuts.html">shortcuts</a>
+  </nav>
+</header>
+
+<div class="section-block">
+  <h3>theme</h3>
+  <select id="theme-select" onchange="onThemeChange()"></select>
+</div>
+
+<div class="section-block">
+  <h3>sections</h3>
+  <div class="setting-desc" style="margin-bottom:4px">changes apply after you save</div>
+  <div class="toggle-row" id="section-toggles"></div>
+</div>
+
+<div class="section-block">
+  <h3>host labels</h3>
+  <div class="field-row">
+    <input id="label-proxmox" placeholder="proxmox label (blank = hostname)">
+    <input id="label-omv" placeholder="omv label (blank = hostname)">
+  </div>
+</div>
+
+<div class="section-block">
+  <h3>storage paths</h3>
+  <div id="storage-paths"></div>
+  <button onclick="addStorageRow('paths')">+ add path</button>
+</div>
+
+<div class="section-block">
+  <h3>physical devices</h3>
+  <div id="storage-devices"></div>
+  <button onclick="addStorageRow('devices')">+ add device</button>
+</div>
+
+<div class="section-block">
+  <h3>hidden containers</h3>
+  <div id="hidden-containers"></div>
+  <div class="field-row">
+    <input id="hide-container-name" placeholder="container name">
+    <button onclick="hideContainer()">hide</button>
+  </div>
+</div>
+
+<div class="section-block">
+  <h3>poll intervals (seconds)</h3>
+  <div class="field-row">
+    <label>containers <input id="int-containers" type="number" style="width:80px"></label>
+    <label>network <input id="int-network" type="number" style="width:80px"></label>
+    <label>live <input id="int-live" type="number" style="width:80px"></label>
+  </div>
+</div>
+
+<div class="section-block">
+  <h3>proxmox connection</h3>
+  <div class="field-row">
+    <input id="px-host" placeholder="host/ip">
+    <input id="px-node" placeholder="node name">
+  </div>
+  <div class="field-row">
+    <input id="px-token-id" placeholder="token id">
+    <input id="px-token-secret" placeholder="token secret" type="password">
+  </div>
+</div>
+
+<div class="section-block">
+  <button onclick="saveSettings()">save settings</button>
+  <button onclick="exportSettings()">export</button>
+  <input type="file" id="import-file" style="display:none" onchange="importSettings(event)">
+  <button onclick="document.getElementById('import-file').click()">import</button>
+  <span id="save-note" style="font-size:13px;color:var(--text-dim);margin-left:8px"></span>
+</div>
+
+<script src="/app.js"></script>
+<script>renderSettings();</script>
+</body>
+</html>

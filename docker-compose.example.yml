@@ -1,0 +1,17 @@
+services:
+  servercentral:
+    build: .
+    container_name: servercentral
+    ports:
+      - "9999:9999"
+    volumes:
+      - ./data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /proc:/host/proc:ro
+      - /etc/os-release:/host/etc/os-release:ro
+      - /etc/hostname:/host/etc/hostname:ro
+      # Your main storage pool path
+      - /srv/mergerfs/pool:/mnt/hostfs/pool:ro
+      # Your physical disk paths (check readme)
+      - /srv/dev-disk-by-uuid-66e.......:/mnt/hostfs/sda:ro
+    restart: unless-stopped

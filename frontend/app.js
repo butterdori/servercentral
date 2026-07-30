@@ -1,0 +1,465 @@
+const THEMES = [
+  "nord-light","nord-dark","catppuccin-latte","catppuccin-mocha",
+  "one-half-light","one-half-dark","solarized-light","solarized-dark",
+  "gruvbox","dracula","tokyo-night"
+];
+
+let liveTimer = null;
+
+async function applyStoredTheme() {
+  try {
+    const s = await fetch("/api/settings").then(r => r.json());
+    document.documentElement.setAttribute("data-theme", s.theme || "nord-light");
+  } catch (e) {}
+}
+applyStoredTheme();
+
+function fmtBytes(n) {
+  if (n == null) return "-";
+  const units = ["B","KB","MB","GB","TB"];
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+  return n.toFixed(1) + " " + units[i];
+}
+
+function fmtUptime(sec) {
+  if (sec == null) return "-";
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  return `${d}d ${h}h`;
+}
+
+function barClass(pct) {
+  if (pct >= 90) return "red";
+  if (pct >= 80) return "amber";
+  return "";
+}
+
+function bar(pct) {
+  return `<div class="bar-track"><div class="bar-fill ${barClass(pct)}" style="width:${Math.min(pct,100)}%"></div></div>`;
+}
+
+
+let clientSource = null;
+
+async function loadClientSource() {
+  if (clientSource) return clientSource;
+  try {
+    const info = await fetch("/api/client").then(r => r.json());
+    clientSource = info;
+  } catch (e) {
+    clientSource = {source: "unknown", ip: ""};
+  }
+  return clientSource;
+}
+
+function normalizeUrl(u) {
+  if (!u) return "";
+  u = u.trim();
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(u)) return u;
+  if (u.startsWith("//")) return "http:" + u;
+  return "http://" + u;
+}
+
+function shortcutUrl(s) {
+  const src = clientSource ? clientSource.source : "unknown";
+  let chosen;
+  if (src === "tailscale") chosen = s.tailscale || s.lan;
+  else if (src === "lan") chosen = s.lan || s.tailscale;
+  else chosen = s.lan || s.tailscale;
+  return normalizeUrl(chosen);
+}
+
+function iconHtml(s) {
+  if (s.icon) return `<img src="${s.icon}" alt="" onerror="this.outerHTML='<div class=\\'fallback\\'>${(s.name||'?')[0].toUpperCase()}</div>'">`;
+  return `<div class="fallback">${(s.name || "?")[0].toUpperCase()}</div>`;
+}
+
+function systemCard(sys) {
+  if (!sys || !sys.ok) return "";
+  const row = (l, v) => v ? `<div class="row"><span class="label">${l}</span><span>${v}</span></div>` : "";
+  return `<div class="card">
+    <h2>system</h2>
+    <div class="host-row">
+      <div>
+        ${row("host", sys.hostname)}
+        ${row("os", sys.os)}
+        ${row("kernel", sys.kernel)}
+        ${row("uptime", fmtUptime(sys.uptime_sec))}
+      </div>
+      <div>
+        ${row("cpu", sys.cpu_model)}
+        ${row("cores", sys.cores)}
+        ${row("memory", sys.mem_total ? fmtBytes(sys.mem_total) : "")}
+        ${row("docker", sys.docker_version)}
+      </div>
+    </div>
+  </div>`;
+}
+
+function shortcutsCard(items) {
+  if (!items || !items.length) {
+    return `<div class="card"><h2>shortcuts</h2><div class="row"><span class="label">none yet — add them on the <a href="/shortcuts.html">shortcuts page</a></span></div></div>`;
+  }
+  const tiles = items.map(s =>
+    `<a class="shortcut" href="${shortcutUrl(s)}" target="_blank">${iconHtml(s)}<span>${s.name}</span></a>`
+  ).join("");
+  return `<div class="card"><h2>shortcuts</h2><div class="shortcut-grid">${tiles}</div></div>`;
+}
+
+function hostCard(title, data, key) {
+  if (!data || !data.ok) {
+    return `<div class="card" data-key="${key||''}"><h2>${title}</h2><div class="err">${data ? data.error : "unavailable"}</div></div>`;
+  }
+  return `<div class="card" data-key="${key||''}">
+    <h2>${title}</h2>
+    <div class="host-row">
+      <div>
+        <div class="row"><span class="label">cpu</span><span>${data.cpu_pct}%</span></div>
+        ${bar(data.cpu_pct)}
+      </div>
+      <div>
+        <div class="row"><span class="label">memory</span><span>${fmtBytes(data.mem_used)} / ${fmtBytes(data.mem_total)}</span></div>
+        ${bar(data.mem_pct)}
+      </div>
+    </div>
+    <div class="row"><span class="label">uptime</span><span>${fmtUptime(data.uptime_sec)}</span></div>
+    <div class="row"><span class="label">load avg</span><span>${(data.loadavg||[]).join(" / ")}</span></div>
+  </div>`;
+}
+
+function storageCard(storage) {
+  if (!storage) return "";
+  const rows = (items) => items.map(i => {
+    if (!i.ok) return `<div class="storage-item"><div class="row"><span class="label">${i.label}</span><span class="err">unavailable</span></div></div>`;
+    return `<div class="storage-item"><div class="row"><span class="label">${i.label}</span><span>${fmtBytes(i.used)} / ${fmtBytes(i.total)} (${i.pct}%)</span></div>${bar(i.pct)}</div>`;
+  }).join("");
+  return `<div class="card">
+    <h2>storage</h2>
+    ${rows(storage.paths)}
+    ${storage.devices.length ? `<div class="container-cols" style="margin-top:8px">${rows(storage.devices)}</div>` : ""}
+  </div>`;
+}
+
+function containersCard(c) {
+  if (!c || !c.ok) return `<div class="card"><h2>containers</h2><div class="err">${c ? c.error : "unavailable"}</div></div>`;
+  const list = (items, cls) => items.map(i =>
+    `<div class="item"><span>${i.name}${i.health === "unhealthy" ? " <span class='pill unhealthy'>unhealthy</span>" : ""}</span><span class="label">${i.status_text || i.state}</span></div>`
+  ).join("");
+  return `<div class="card">
+    <h2>containers</h2>
+    <div class="row"><span class="pill running">${c.running.length} running</span><span class="pill stopped">${c.stopped.length} stopped</span></div>
+    <div class="details" id="container-toggle">show list</div>
+    <div class="container-list container-cols hidden" id="container-list">${list(c.running)}${list(c.stopped)}</div>
+  </div>`;
+}
+
+function networkCard(n) {
+  if (!n || !n.ok) return `<div class="card"><h2>network</h2><div class="err">${n ? n.error : "unavailable"}</div></div>`;
+  return `<div class="card"><h2>network</h2><div class="row"><span class="label">public ip</span><span>${n.public_ip}</span></div></div>`;
+}
+
+async function renderDashboard() {
+  const grid = document.getElementById("grid");
+  const status = await fetch("/api/status").then(r => r.json());
+  const storage = await fetch("/api/storage").then(r => r.json());
+  const shortcuts = await fetch("/api/shortcuts").then(r => r.json());
+  await loadClientSource();
+
+  let html = "";
+  if (status.sections.system) html += systemCard(status.system);
+  html += shortcutsCard(shortcuts);
+  const labels = status.labels || {};
+  if (status.sections.proxmox) html += hostCard(labels.proxmox || "proxmox", status.proxmox, "proxmox");
+  if (status.sections.omv) html += hostCard(labels.omv || "omv", status.omv, "omv");
+  if (status.sections.storage) html += storageCard(storage);
+  if (status.sections.containers) html += containersCard(status.containers);
+  if (status.sections.network) html += networkCard(status.network);
+  grid.innerHTML = html;
+  wireContainerToggle();
+
+  startLivePolling();
+}
+
+function wireContainerToggle() {
+  const toggle = document.getElementById("container-toggle");
+  const list = document.getElementById("container-list");
+  if (!toggle || !list) return;
+  toggle.addEventListener("click", () => {
+    const nowHidden = list.classList.toggle("hidden");
+    toggle.textContent = nowHidden ? "show list" : "hide list";
+  });
+}
+
+async function pollLive() {
+  const live = await fetch("/api/live").then(r => r.json());
+  if (live.proxmox) {
+    const card = document.querySelector(".card h2");
+  }
+  renderDashboard();
+}
+
+function startLivePolling() {
+  if (liveTimer) clearInterval(liveTimer);
+  liveTimer = setInterval(() => {
+    if (document.visibilityState === "visible") {
+      fetch("/api/live").then(r => r.json()).then(live => {
+        document.querySelectorAll(".card[data-key]").forEach(card => {
+          const key = card.getAttribute("data-key");
+          if (key === "proxmox" && live.proxmox) updateHostCard(card, live.proxmox);
+          if (key === "omv" && live.omv) updateHostCard(card, live.omv);
+        });
+      });
+    }
+  }, 5000);
+}
+
+function updateHostCard(card, data) {
+  if (!data.ok) return;
+  const rows = card.querySelectorAll(".row");
+  rows[0].querySelector("span:last-child").textContent = data.cpu_pct + "%";
+  card.querySelectorAll(".bar-fill")[0].style.width = Math.min(data.cpu_pct, 100) + "%";
+  card.querySelectorAll(".bar-fill")[0].className = "bar-fill " + barClass(data.cpu_pct);
+  rows[1].querySelector("span:last-child").textContent = fmtBytes(data.mem_used) + " / " + fmtBytes(data.mem_total);
+  card.querySelectorAll(".bar-fill")[1].style.width = Math.min(data.mem_pct, 100) + "%";
+  card.querySelectorAll(".bar-fill")[1].className = "bar-fill " + barClass(data.mem_pct);
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && document.getElementById("grid")) {
+    startLivePolling();
+  } else if (liveTimer) {
+    clearInterval(liveTimer);
+  }
+});
+
+async function renderShortcuts() {
+  const list = document.getElementById("shortcuts-list");
+  const items = await fetch("/api/shortcuts").then(r => r.json());
+  const info = await loadClientSource();
+  const banner = document.getElementById("source-banner");
+  if (banner) {
+    banner.textContent = `detected source: ${info.source}` + (info.ip ? ` (${info.ip})` : "") +
+      ` — links resolve to ${info.source === "tailscale" ? "tailscale" : "lan"} targets`;
+  }
+  list.innerHTML = items.map((s, i) => {
+    const url = shortcutUrl(s);
+    return `<div class="card">
+      <div class="shortcut-edit">${iconHtml(s)}<h2 style="margin:0">${s.name}</h2></div>
+      <a href="${url}" target="_blank">${url}</a>
+      <div class="row"><span class="label">tailscale</span><span>${s.tailscale || "-"}</span></div>
+      <div class="row"><span class="label">lan</span><span>${s.lan || "-"}</span></div>
+      <div class="row"><span class="label">icon</span><span>${s.icon || "-"}</span></div>
+      <div style="margin-top:8px">
+        <button onclick="moveShortcut(${i},-1)" ${i === 0 ? "disabled" : ""}>↑</button>
+        <button onclick="moveShortcut(${i},1)" ${i === items.length - 1 ? "disabled" : ""}>↓</button>
+        <button onclick="deleteShortcut(${i})">delete</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+async function addShortcut() {
+  const name = document.getElementById("sc-name").value;
+  const tailscale = document.getElementById("sc-tailscale").value;
+  const lan = document.getElementById("sc-lan").value;
+  const icon = document.getElementById("sc-icon").value;
+  if (!name) return;
+  await fetch("/api/shortcuts", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({name, tailscale, lan, icon})
+  });
+  ["sc-name","sc-tailscale","sc-lan","sc-icon"].forEach(id => document.getElementById(id).value = "");
+  renderShortcuts();
+}
+
+async function deleteShortcut(i) {
+  await fetch(`/api/shortcuts/${i}`, {method: "DELETE"});
+  renderShortcuts();
+}
+
+let currentSettings = null;
+
+async function renderSettings() {
+  currentSettings = await fetch("/api/settings").then(r => r.json());
+
+  const themeSelect = document.getElementById("theme-select");
+  themeSelect.innerHTML = THEMES.map(t => `<option value="${t}" ${t === currentSettings.theme ? "selected" : ""}>${t}</option>`).join("");
+
+  renderSectionToggles();
+  renderStorageRows("paths");
+  renderStorageRows("devices");
+  renderHiddenContainers();
+
+  document.getElementById("int-containers").value = currentSettings.poll_intervals_sec.containers;
+  document.getElementById("int-network").value = currentSettings.poll_intervals_sec.network;
+  document.getElementById("int-live").value = currentSettings.poll_intervals_sec.live;
+
+  const lbl = currentSettings.labels || {};
+  document.getElementById("label-proxmox").value = lbl.proxmox || "";
+  document.getElementById("label-omv").value = lbl.omv || "";
+
+  document.getElementById("px-host").value = currentSettings.proxmox.host || "";
+  document.getElementById("px-node").value = currentSettings.proxmox.node || "";
+  document.getElementById("px-token-id").value = currentSettings.proxmox.token_id || "";
+  document.getElementById("px-token-secret").value = currentSettings.proxmox.token_secret || "";
+}
+
+function renderStorageRows(kind) {
+  const container = document.getElementById(kind === "paths" ? "storage-paths" : "storage-devices");
+  container.innerHTML = currentSettings.storage[kind].map((item, i) => `
+    <div class="field-row">
+      <input value="${item.label}" onchange="updateStorageField('${kind}',${i},'label',this.value)">
+      <input value="${item.path}" onchange="updateStorageField('${kind}',${i},'path',this.value)">
+      <button onclick="removeStorageRow('${kind}',${i})">remove</button>
+    </div>`).join("");
+}
+
+function updateStorageField(kind, i, field, value) {
+  currentSettings.storage[kind][i][field] = value;
+}
+
+function addStorageRow(kind) {
+  currentSettings.storage[kind].push({label: "", path: ""});
+  renderStorageRows(kind);
+}
+
+function removeStorageRow(kind, i) {
+  currentSettings.storage[kind].splice(i, 1);
+  renderStorageRows(kind);
+}
+
+const SECTION_INFO = {
+  system: "host os, kernel, cpu, memory",
+  proxmox: "proxmox host metrics",
+  omv: "omv vm metrics",
+  storage: "pool and physical disks",
+  containers: "docker container list",
+  network: "public ip",
+};
+
+function renderSectionToggles() {
+  const wrap = document.getElementById("section-toggles");
+  if (!wrap) return;
+  wrap.innerHTML = Object.entries(currentSettings.sections).map(([k, v]) => `
+    <div class="setting-line">
+      <div>
+        <div class="setting-name">${k}</div>
+        <div class="setting-desc">${SECTION_INFO[k] || ""}</div>
+      </div>
+      <button class="switch ${v ? "on" : ""}" role="switch" aria-checked="${v}"
+              aria-label="${k}" onclick="toggleSection('${k}')">
+        <span class="knob"></span><span class="switch-text">${v ? "shown" : "hidden"}</span>
+      </button>
+    </div>`).join("");
+}
+
+function renderHiddenContainers() {
+  const wrap = document.getElementById("hidden-containers");
+  if (!wrap) return;
+  const hidden = currentSettings.containers.hidden;
+  wrap.innerHTML = hidden.length
+    ? hidden.map((name, i) => `<div class="setting-line"><span>${name}</span><button onclick="unhideContainer(${i})">show again</button></div>`).join("")
+    : `<div class="setting-desc">none hidden</div>`;
+}
+
+function toggleSection(key) {
+  currentSettings.sections[key] = !currentSettings.sections[key];
+  renderSectionToggles();
+}
+
+function onThemeChange() {
+  currentSettings.theme = document.getElementById("theme-select").value;
+  document.documentElement.setAttribute("data-theme", currentSettings.theme);
+}
+
+function hideContainer() {
+  const name = document.getElementById("hide-container-name").value;
+  if (!name) return;
+  currentSettings.containers.hidden.push(name);
+  document.getElementById("hide-container-name").value = "";
+  renderHiddenContainers();
+}
+
+function unhideContainer(i) {
+  currentSettings.containers.hidden.splice(i, 1);
+  renderHiddenContainers();
+}
+
+async function saveSettings() {
+  currentSettings.poll_intervals_sec.containers = parseInt(document.getElementById("int-containers").value);
+  currentSettings.poll_intervals_sec.network = parseInt(document.getElementById("int-network").value);
+  currentSettings.poll_intervals_sec.live = parseInt(document.getElementById("int-live").value);
+  currentSettings.labels = currentSettings.labels || {};
+  currentSettings.labels.proxmox = document.getElementById("label-proxmox").value;
+  currentSettings.labels.omv = document.getElementById("label-omv").value;
+  currentSettings.proxmox.host = document.getElementById("px-host").value;
+  currentSettings.proxmox.node = document.getElementById("px-node").value;
+  currentSettings.proxmox.token_id = document.getElementById("px-token-id").value;
+  currentSettings.proxmox.token_secret = document.getElementById("px-token-secret").value;
+
+  const res = await fetch("/api/settings", {
+    method: "PUT", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(currentSettings)
+  });
+  const note = document.getElementById("save-note");
+  if (note) {
+    note.textContent = res.ok ? "saved" : "save failed";
+    setTimeout(() => { note.textContent = ""; }, 2500);
+  }
+  if (res.ok) currentSettings = await res.json();
+}
+
+function exportSettings() {
+  window.location.href = "/api/settings/export";
+}
+
+async function importSettings(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const text = await file.text();
+  await fetch("/api/settings/import", {method: "POST", body: text});
+  renderSettings();
+}
+
+
+async function uploadIcon(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await fetch("/api/icons", {method: "POST", body: fd});
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({detail: "upload failed"}));
+    alert(err.detail || "upload failed");
+    return;
+  }
+  const data = await res.json();
+  document.getElementById("sc-icon").value = data.path;
+  event.target.value = "";
+  renderIconPicker();
+}
+
+async function renderIconPicker() {
+  const wrap = document.getElementById("icon-picker");
+  if (!wrap) return;
+  const icons = await fetch("/api/icons").then(r => r.json()).catch(() => []);
+  if (!icons.length) { wrap.innerHTML = ""; return; }
+  wrap.innerHTML = icons.map(path =>
+    `<img src="${path}" title="${path}" onclick="document.getElementById('sc-icon').value='${path}'"
+      style="width:32px;height:32px;border-radius:6px;cursor:pointer;border:1px solid var(--border);object-fit:cover">`
+  ).join("");
+}
+
+
+async function moveShortcut(index, delta) {
+  const items = await fetch("/api/shortcuts").then(r => r.json());
+  const target = index + delta;
+  if (target < 0 || target >= items.length) return;
+  [items[index], items[target]] = [items[target], items[index]];
+  await fetch("/api/shortcuts/reorder", {
+    method: "PUT", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(items)
+  });
+  renderShortcuts();
+}

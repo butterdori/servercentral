@@ -1,0 +1,60 @@
+{
+  "theme": "nord-light",
+  "labels": {
+    "proxmox": "",
+    "omv": ""
+  },
+  "sections": {
+    "system": true,
+    "proxmox": true,
+    "omv": true,
+    "storage": true,
+    "containers": true,
+    "network": true
+  },
+  "storage": {
+    "paths": [
+      {
+        "label": "Pool",
+        "path": "/mnt/hostfs/pool"
+      }
+    ],
+    "devices": [
+      {
+        "label": "Disk sdb",
+        "path": "/mnt/hostfs/sdb"
+      },
+      {
+        "label": "Disk sdc",
+        "path": "/mnt/hostfs/sdc"
+      },
+      {
+        "label": "Disk sdd",
+        "path": "/mnt/hostfs/sdd"
+      },
+      {
+        "label": "Disk sde",
+        "path": "/mnt/hostfs/sde"
+      },
+      {
+        "label": "Disk sdf",
+        "path": "/mnt/hostfs/sdf"
+      }
+    ]
+  },
+  "containers": {
+    "hidden": []
+  },
+  "poll_intervals_sec": {
+    "containers": 3600,
+    "network": 86400,
+    "live": 5
+  },
+  "proxmox": {
+    "host": "",
+    "node": "",
+    "token_id": "",
+    "token_secret": "",
+    "verify_tls": false
+  }
+}

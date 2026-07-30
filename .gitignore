@@ -1,0 +1,19 @@
+# personal data — real settings, shortcuts, uploaded icons
+docker-compose.yml
+data/settings.json
+data/shortcuts.json
+data/icons/*
+!data/icons/.gitkeep
+
+.env
+
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+.DS_Store
+Thumbs.db
+
+*.log

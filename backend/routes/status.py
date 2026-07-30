@@ -1,0 +1,46 @@
+from fastapi import APIRouter
+import config
+import state
+from pollers import proxmox, omv_local, storage, system
+
+router = APIRouter()
+
+def proxmox_configured(cfg: dict) -> bool:
+    return all(cfg.get(k) for k in ("host", "node", "token_id", "token_secret"))
+
+def resolve_labels(settings: dict, px_cfg: dict) -> dict:
+    labels = dict(settings.get("labels", {}) or {})
+    if not labels.get("omv"):
+        labels["omv"] = system.host_hostname() or "omv"
+    if not labels.get("proxmox"):
+        labels["proxmox"] = px_cfg.get("node") or px_cfg.get("host") or "proxmox"
+    return labels
+
+@router.get("/api/status")
+def status():
+    settings = config.load_settings()
+    sections = dict(settings.get("sections", {}))
+    px_cfg = settings.get("proxmox", {})
+
+    # hide proxmox entirely when unconfigured
+    if not proxmox_configured(px_cfg):
+        sections["proxmox"] = False
+
+    result = {"sections": sections, "labels": resolve_labels(settings, px_cfg)}
+
+    if sections.get("system", True):
+        result["system"] = system.read()
+    if sections.get("proxmox"):
+        result["proxmox"] = proxmox.read(px_cfg)
+    if sections.get("omv", True):
+        result["omv"] = omv_local.read()
+    if sections.get("containers", True):
+        result["containers"] = state.get("containers")
+    if sections.get("network", True):
+        result["network"] = state.get("network")
+    return result
+
+@router.get("/api/storage")
+def storage_status():
+    settings = config.load_settings()
+    return storage.read(settings.get("storage", {}))

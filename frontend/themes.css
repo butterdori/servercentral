@@ -1,0 +1,55 @@
+:root, [data-theme="nord-light"] {
+  --bg: #eceff4; --surface: #e5e9f0; --card: #ffffff; --border: #d8dee9;
+  --text: #2e3440; --text-dim: #4c566a; --accent: #5e81ac;
+  --green: #a3be8c; --amber: #ebcb8b; --red: #bf616a;
+}
+[data-theme="nord-dark"] {
+  --bg: #2e3440; --surface: #3b4252; --card: #434c5e; --border: #4c566a;
+  --text: #eceff4; --text-dim: #d8dee9; --accent: #88c0d0;
+  --green: #a3be8c; --amber: #ebcb8b; --red: #bf616a;
+}
+[data-theme="catppuccin-latte"] {
+  --bg: #eff1f5; --surface: #e6e9ef; --card: #ffffff; --border: #ccd0da;
+  --text: #4c4f69; --text-dim: #6c6f85; --accent: #1e66f5;
+  --green: #40a02b; --amber: #df8e1d; --red: #d20f39;
+}
+[data-theme="catppuccin-mocha"] {
+  --bg: #1e1e2e; --surface: #181825; --card: #313244; --border: #45475a;
+  --text: #cdd6f4; --text-dim: #a6adc8; --accent: #89b4fa;
+  --green: #a6e3a1; --amber: #f9e2af; --red: #f38ba8;
+}
+[data-theme="one-half-light"] {
+  --bg: #fafafa; --surface: #f0f0f0; --card: #ffffff; --border: #e0e0e0;
+  --text: #383a42; --text-dim: #696c77; --accent: #4078f2;
+  --green: #50a14f; --amber: #c18401; --red: #e45649;
+}
+[data-theme="one-half-dark"] {
+  --bg: #282c34; --surface: #21252b; --card: #2c313a; --border: #3a3f4b;
+  --text: #dcdfe4; --text-dim: #abb2bf; --accent: #61afef;
+  --green: #98c379; --amber: #e5c07b; --red: #e06c75;
+}
+[data-theme="solarized-light"] {
+  --bg: #fdf6e3; --surface: #eee8d5; --card: #fffdf7; --border: #d8d2bd;
+  --text: #073642; --text-dim: #657b83; --accent: #268bd2;
+  --green: #859900; --amber: #b58900; --red: #dc322f;
+}
+[data-theme="solarized-dark"] {
+  --bg: #002b36; --surface: #073642; --card: #0a4552; --border: #0e5a6b;
+  --text: #eee8d5; --text-dim: #93a1a1; --accent: #268bd2;
+  --green: #859900; --amber: #b58900; --red: #dc322f;
+}
+[data-theme="gruvbox"] {
+  --bg: #282828; --surface: #3c3836; --card: #32302f; --border: #504945;
+  --text: #ebdbb2; --text-dim: #a89984; --accent: #83a598;
+  --green: #b8bb26; --amber: #fabd2f; --red: #fb4934;
+}
+[data-theme="dracula"] {
+  --bg: #282a36; --surface: #21222c; --card: #343746; --border: #44475a;
+  --text: #f8f8f2; --text-dim: #bd93f9; --accent: #8be9fd;
+  --green: #50fa7b; --amber: #f1fa8c; --red: #ff5555;
+}
+[data-theme="tokyo-night"] {
+  --bg: #1a1b26; --surface: #16161e; --card: #24283b; --border: #414868;
+  --text: #c0caf5; --text-dim: #a9b1d6; --accent: #7aa2f7;
+  --green: #9ece6a; --amber: #e0af68; --red: #f7768e;
+}
