@@ -1,6 +1,15 @@
-# servercentral
+<div align="center">
+  <img src="frontend/logo.png" alt="servercentral Logo" width="120" />
 
-Self-hosted status dashboard + editable shortcuts page. Runs on the OMV VM (needs Docker socket + host /proc access).
+  <h1>servercentral</h1>
+
+  <p><b>Simple dashboard</b></p>
+
+</div>
+
+<br>
+
+Self-hosted status dashboard + editable shortcuts page. Runs on the NAS OS VM (needs Docker socket + host /proc access).
 
 ## Layout
 - `backend/` — FastAPI app
