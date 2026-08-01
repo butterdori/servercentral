@@ -136,3 +136,4 @@ button:disabled:hover { border-color: var(--border); }
 }
 .board-text:focus { outline: none; border-color: var(--accent); }
 .board-text[readonly] { opacity: 0.6; }
+.pending { font-size: 13px; color: var(--text-dim); }

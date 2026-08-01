@@ -5,6 +5,7 @@ const THEMES = [
 ];
 
 let liveTimer = null;
+let liveIntervalSec = 5;
 
 async function applyStoredTheme() {
   try {
@@ -136,7 +137,7 @@ function boardCard() {
       <span class="board-status" id="board-status">connecting…</span>
     </div>
     <textarea id="board-text" class="board-text" spellcheck="false"
-      placeholder="shared scratchpad, synced live across every open tab"></textarea>
+      placeholder="shared scratchpad — synced live across every open tab"></textarea>
   </div>`;
 }
 
@@ -300,7 +301,11 @@ function shortcutsCard(items) {
 
 function hostCard(title, data, key) {
   if (!data || !data.ok) {
-    return `<div class="card" data-key="${key||''}"><h2>${title}</h2><div class="err">${data ? data.error : "unavailable"}</div></div>`;
+    const warming = data && data.error === "warming up";
+    const body = warming
+      ? `<div class="pending">waiting for first poll…</div>`
+      : `<div class="err">${data ? data.error : "unavailable"}</div>`;
+    return `<div class="card" data-key="${key||''}"><h2>${title}</h2>${body}</div>`;
   }
   return `<div class="card" data-key="${key||''}">
     <h2>${title}</h2>
@@ -352,15 +357,18 @@ function networkCard(n) {
 
 async function renderDashboard() {
   const grid = document.getElementById("grid");
-  const status = await fetch("/api/status").then(r => r.json());
-  const storage = await fetch("/api/storage").then(r => r.json());
-  const shortcuts = await fetch("/api/shortcuts").then(r => r.json());
-  await loadClientSource();
+  const [status, storage, shortcuts] = await Promise.all([
+    fetch("/api/status").then(r => r.json()),
+    fetch("/api/storage").then(r => r.json()),
+    fetch("/api/shortcuts").then(r => r.json()),
+    loadClientSource(),
+  ]);
 
   let html = "";
   if (status.sections.system) html += systemCard(status.system);
   html += shortcutsCard(shortcuts);
   if (status.sections.board) { loadBoardTabs(); html += boardCard(); }
+  liveIntervalSec = (status.poll_intervals_sec || {}).live || 5;
   const labels = status.labels || {};
   if (status.sections.proxmox) html += hostCard(labels.proxmox || "proxmox", status.proxmox, "proxmox");
   if (status.sections.nas) html += hostCard(labels.nas || "NAS OS", status.nas, "nas");
@@ -394,22 +402,29 @@ async function pollLive() {
 
 function startLivePolling() {
   if (liveTimer) clearInterval(liveTimer);
+  const ms = Math.max((liveIntervalSec || 5), 1) * 1000;
   liveTimer = setInterval(() => {
-    if (document.visibilityState === "visible") {
-      fetch("/api/live").then(r => r.json()).then(live => {
-        document.querySelectorAll(".card[data-key]").forEach(card => {
-          const key = card.getAttribute("data-key");
-          if (key === "proxmox" && live.proxmox) updateHostCard(card, live.proxmox);
-          if (key === "nas" && live.nas) updateHostCard(card, live.nas);
-        });
+    if (document.visibilityState !== "visible") return;
+    fetch("/api/live").then(r => r.json()).then(live => {
+      document.querySelectorAll(".card[data-key]").forEach(card => {
+        const key = card.getAttribute("data-key");
+        if (key === "proxmox" && live.proxmox) updateHostCard(card, live.proxmox);
+        if (key === "nas" && live.nas) updateHostCard(card, live.nas);
       });
-    }
-  }, 5000);
+    }).catch(() => {});
+  }, ms);
 }
 
 function updateHostCard(card, data) {
   if (!data.ok) return;
   const rows = card.querySelectorAll(".row");
+  if (rows.length < 2 || card.querySelectorAll(".bar-fill").length < 2) {
+    // card was rendered as a placeholder; swap in the full layout
+    const key = card.getAttribute("data-key");
+    const title = card.querySelector("h2").textContent;
+    card.outerHTML = hostCard(title, data, key);
+    return;
+  }
   rows[0].querySelector("span:last-child").textContent = data.cpu_pct + "%";
   card.querySelectorAll(".bar-fill")[0].style.width = Math.min(data.cpu_pct, 100) + "%";
   card.querySelectorAll(".bar-fill")[0].className = "bar-fill " + barClass(data.cpu_pct);

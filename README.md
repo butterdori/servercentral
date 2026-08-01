@@ -29,35 +29,55 @@ cp docker-compose.example.yml docker-compose.yml
 docker compose build
 ```
 
-This builds the image locally. 
+This builds the image locally. Edit the volume mounts in `docker-compose.yml`.
 
-## Configure before first run
-
-Edit docker-compose.yml as needed to match your actual disks. simply add the main path you want monitored (e.g. a mergerfs pool or any mount you care about the free space on):
+For storage space by server path, add the main path you want monitored:
 ```yaml
 - /srv/mergerfs/pool:/mnt/hostfs/pool:ro
-```  
+```
 
-For physical disks, run `lsblk` on the host, find the `MOUNTPOINTS` column for the disk(s) you want monitored, and add one line per disk:
-```
-- <host mountpoint from lsblk>:/mnt/hostfs/<any name>:ro
-```
-e.g. `lsblk` shows `sdc` mounted at `/srv/dev-disk-by-uuid-e238.../`, so:
+For physical disks, run `lsblk` on the host, find the `MOUNTPOINTS` column for the disk(s)
+you want monitored, and add one line per disk:
 ```yaml
 - /srv/dev-disk-by-uuid-e238....:/mnt/hostfs/sdc:ro
 ```
-Then in Settings, add a storage device with path `/mnt/hostfs/sdc`. The name after `hostfs/` just needs to match between the two.
 
-## Run
-
-```
-docker compose up -d
+Then:
+```bash
+docker compose up -d --build
 ```
 
-Dashboard: `http://<omv-ip>:9999`  
-Shortcuts: `http://<omv-ip>:9999/shortcuts.html`  
-Settings: `http://<omv-ip>:9999/settings.html`
+Dashboard: `http://<nas-ip>:9999`
 
-## Editing shortcuts via shell
+## Setup
 
-`data/shortcuts.json` is a plain JSON array, editable directly with `vim` on the host — changes reflect on next page load, no restart needed.
+In Settings, add a storage entry with path `/mnt/hostfs/<name>` matching each mount above.
+
+For Proxmox metrics, create a read-only API token (Datacenter → Permissions → API Tokens,
+role `PVEAuditor`) and enter host, node, token id, and token secret in Settings. The section
+stays hidden until all four are set.
+
+Behind a reverse proxy, enable websocket support or the board will not connect.
+
+## Sections
+
+- **system** — host os, kernel, cpu, memory
+- **board** — shared scratchpad, live-synced across tabs, in memory only
+- **proxmox** — cpu, memory, uptime, load average
+- **nas** — cpu, memory, uptime, load average
+- **storage** — pool paths and physical disks
+- **containers** — running and stopped
+- **network** — public ip
+
+Toggle any section, set themes, edit storage paths, hide containers, and adjust poll
+intervals in Settings. Shortcuts resolve to tailscale or lan targets based on the inbound
+address.
+
+## Files
+
+- `data/settings.json` — all settings, editable in the UI or directly
+- `data/shortcuts.json` — plain JSON array
+- `data/icons/` — uploaded shortcut icons
+- `frontend/logo.png`, `frontend/favicon.ico` — swap to rebrand
+
+Metrics are in memory and reset on restart.

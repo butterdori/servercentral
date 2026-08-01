@@ -4,15 +4,26 @@ services:
     container_name: servercentral
     ports:
       - "9999:9999"
+    environment:
+      - DOCKER_HOST=tcp://dockerproxy:2375
+    depends_on:
+      - dockerproxy
     volumes:
       - ./data:/app/data
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - /proc:/host/proc:ro
       - /etc/os-release:/host/etc/os-release:ro
       - /etc/hostname:/host/etc/hostname:ro
-      # one line per storage path/disk you want monitored — run `lsblk` on the
-      # host, take the value from the MOUNTPOINTS column, and add a line like:
-      # - <host mountpoint>:/mnt/hostfs/<any name>:ro
+      # storage: add one line per path/disk you want monitored
       - /path/to/your/pool:/mnt/hostfs/pool:ro
       - /path/to/your/disk1:/mnt/hostfs/disk1:ro
+    restart: unless-stopped
+
+  dockerproxy:
+    image: tecnativa/docker-socket-proxy
+    container_name: servercentral-dockerproxy
+    environment:
+      - CONTAINERS=1
+      - POST=0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     restart: unless-stopped
